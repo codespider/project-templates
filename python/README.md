@@ -35,8 +35,7 @@ my-new-project/
 ├── .github/
 │   ├── dependabot.yml
 │   └── workflows/
-│       ├── ci.yml             triggers, concurrency, security jobs, "CI result"
-│       └── python-checks.yml  reusable workflow that runs the checks
+│       └── ci.yml             triggers, concurrency, shared checks, "CI result"
 ├── .env.example               placeholder for local settings (copy to .env)
 ├── .envrc.example             optional direnv setup (copy to .envrc)
 ├── .gitleaks.toml             gitleaks rules and root-level exclusions
@@ -80,8 +79,10 @@ package name a separate question, in a later minor version.
 - **mypy** runs in strict mode over `src` and `tests`.
 - **pytest** runs `tests/`, which includes a test of the console entry point.
   `pytest-cov` is installed: `uv run pytest --cov`.
-- **just** (optional) wraps the commands: `just check`, `just audit` (`uv lock --check`
-  plus `uv audit`), `just secrets` (gitleaks with a verified download: `gitleaks git` for history and `gitleaks dir` for
+- **just** is the standard interface and CI runs its recipes (`lock-check`, `audit`, `sync`,
+  `check`, `build`): `just sync`, `just lock`, `just lint`, `just format-check`, `just format`,
+  `just typecheck`, `just test`, `just check` (those four checks), `just build`, `just audit`
+  (`uv audit`), `just ci-checks` (the applicable CI checks, reproduced locally), `just secrets` (gitleaks with a verified download: `gitleaks git` for history and `gitleaks dir` for
   the working tree, including untracked and ignored files such as `.env`). `.gitleaks.toml` skips only
   root-level `.venv/`, `.tools/`, `dist/`, `build/` and the tool caches, `just sast`
   (semgrep), `just zizmor`, `just security` (all of them) and `just hooks`. The
@@ -99,23 +100,69 @@ Run `uv run <project-name>` to try the entry point.
 
 ## GitHub Actions and Dependabot
 
-- `ci.yml` runs on pushes to `main` and on pull requests with read-only
-  `contents` permission. A concurrency group cancels superseded pull-request runs
-  but never cancels runs on `main`.
-- `python-checks.yml` is a local reusable workflow: `uv lock --check`, `uv audit`,
-  locked `uv sync`, Ruff lint and format check, mypy, pytest and `uv build`.
-  Actions are pinned to full commit SHAs.
-- `ci.yml` calls it with `uses: $/.github/workflows/python-checks.yml` and also runs
-  gitleaks (pinned release, checksum verified, `gitleaks git` on a full-history
-  checkout, since a clean checkout has no untracked files), semgrep and zizmor as
-  separate jobs. semgrep downloads its rules at run time.
-- The aggregate job **CI result** succeeds only when every job in `needs` succeeded. Require
-  this one job in branch protection; it stays stable if checks are added or renamed.
-- `dependabot.yml` groups weekly minor and patch updates for uv and GitHub Actions
-  (majors get separate pull requests) and applies a seven-day cooldown.
+The checks are not copied into the project. `ci.yml` calls reusable workflows
+and one composite action from the public
+[`codespider/.github`](https://github.com/codespider/.github) repository, each
+pinned to a full commit SHA with a version comment
+(`uses: codespider/.github/.github/workflows/secrets.yml@<sha> # v0.1.0`).
+Nothing else is needed to run them: no token, no dev-utils, no Copier.
 
-Nothing depends on another repository's workflows. Sharing the checks through a
-central repository is possible later by replacing the local `uses:` path.
+- `ci.yml` runs on pushes to `main` and on pull requests with read-only
+  `contents` permission. Its concurrency group cancels superseded pull-request
+  runs but never runs on `main`.
+- `python-checks.yml` (shared) installs pinned uv and just and runs the project's `just lock-check`,
+  `just audit`, `just sync`, `just check` and `just build`, failing clearly if a recipe is missing
+  (the contract is documented in the `codespider/.github` README). What those recipes do is defined
+  in the project's own `justfile`.
+- `secrets.yml` (shared): gitleaks (pinned release, checksum verified, full
+  history, using the project's `.gitleaks.toml`). `sast.yml` (shared): semgrep,
+  which downloads its rules at run time. `zizmor.yml` (shared): offline audit of
+  the project's workflows.
+- The aggregate job **CI result** stays in the project. It uses the shared
+  `ci-result` action and succeeds only when every job in `needs` succeeded and
+  `required-jobs` matches `needs` exactly. Require this one check in branch
+  protection.
+- `dependabot.yml` groups weekly minor and patch updates for uv and GitHub
+  Actions (majors get separate pull requests), applies a seven-day cooldown, and
+  puts all `codespider/.github` references into a single `shared-ci` pull
+  request per release.
+
+### Customising the checks
+
+Edit `ci.yml` like any workflow. To add a project-specific job, add it under
+`jobs:` and append its job ID to both `needs:` and `required-jobs:` of `result`
+(the action fails if the two lists differ). To drop a shared job (for example
+`sast`), remove it from the same three places. Local commands (`just check`,
+`just security`, the pre-push hooks) do not depend on hosted CI.
+
+### Upgrading the shared CI version
+
+In a generated project, Dependabot opens one grouped pull request per release
+that rewrites every `codespider/.github` SHA and version comment; CI validates
+it and you merge it. By hand: replace each SHA and comment in `ci.yml` with the
+release's values (see the release page of `codespider/.github`).
+
+This repository's own Dependabot configuration also lists
+`/python/template/.github/workflows` (Dependabot reads a non-root directory
+non-recursively and only plain `.yml` files), so the SHA and version comment
+embedded in the template are proposed as one grouped pull request per shared
+release. Review it, run the smoke and update tests, merge, and release a new
+template tag; projects pick it up with `copier update`. Dependabot reads its
+configuration from the default branch, and tracks `codespider/.github` only once
+that repository has semver tags. This nested-directory behaviour has been
+verified from Dependabot's source and documentation, not yet in a hosted run:
+if the first run does not open the nested PR, update the five references in
+`python/template/.github/workflows/ci.yml` by hand (they share one SHA).
+
+### Migrating a project generated by an earlier release
+
+Earlier releases generated a local `.github/workflows/python-checks.yml` and a
+`ci.yml` with inline jobs. `copier update` removes the old `python-checks.yml`
+when you have not edited it, and rewrites `ci.yml`. If you customised either
+file, Copier leaves conflict markers (or a `.rej` file): keep your own jobs, take
+the new shared references, and make sure `needs` and `required-jobs` still list
+the same job IDs. Review the diff before committing. The required check name
+`CI result` does not change.
 
 ## Security policy
 
@@ -137,9 +184,8 @@ change it later, edit the file and the answer in `.copier-answers.yml`, or re-ru
 ```sh
 cd my-new-project
 git init -b main
-uv sync                  # creates uv.lock
-uv run --locked ruff check . && uv run --locked ruff format --check .
-uv run --locked mypy src tests && uv run --locked pytest -q
+uv sync                  # creates uv.lock (first time only)
+just check
 git add -A && git commit -m "Initial commit"
 ```
 
