@@ -1,0 +1,1 @@
+Use uv for Python commands. Keep runtime dependencies in pyproject.toml and commit uv.lock when dependencies change. Run Ruff, mypy and pytest before submitting changes. Keep secrets out of source code, fixtures and logs. `just check` runs the checks and `just security` runs the dependency audit and secret, static-analysis and workflow scans.

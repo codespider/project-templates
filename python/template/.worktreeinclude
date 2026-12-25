@@ -1,0 +1,23 @@
+# Git-ignored files that Claude Code copies into new worktrees.
+.worktreeinclude
+
+# Local development environment. Disabled by default because these files can hold
+# secrets and a public template should not copy them silently. To have worktrees
+# inherit your local settings, remove the leading "#" from the lines you want.
+# .env
+# .env.local
+# .envrc
+
+# Local Docker configuration
+docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
+
+# PyCharm project settings
+.idea/*.xml
+.idea/*.iml
+.idea/runConfigurations/
+.idea/codeStyles/
+.idea/inspectionProfiles/
+.run/

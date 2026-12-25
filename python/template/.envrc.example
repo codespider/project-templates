@@ -1,0 +1,4 @@
+# Optional direnv setup. Copy to .envrc and run `direnv allow`.
+# .envrc is ignored by Git; this example is tracked.
+layout uv
+dotenv_if_exists .env

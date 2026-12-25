@@ -1,0 +1,21 @@
+# {{ project_slug }}
+
+{{ description }}
+
+Run these commands from the project root with uv installed.
+
+```sh
+uv sync
+uv run {{ project_slug }}
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src tests
+uv run pytest -q
+uv build
+```
+
+Commit `uv.lock` before the first push. See [SECURITY.md](SECURITY.md) for private reporting.
+
+With [just](https://just.systems/) installed, `just` lists shortcuts: `just check` runs
+the checks above, `just security` runs the dependency audit, gitleaks, semgrep and zizmor,
+and `just hooks` installs a pre-push hook that runs the security scans.
