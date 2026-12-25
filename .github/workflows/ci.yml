@@ -44,16 +44,12 @@ jobs:
         with:
           persist-credentials: false
 
-      # `bash -n` reads only its first operand as a script, so check each one.
-      - name: Syntax check
-        run: |
-          for script in python/*.sh python/template/scripts/setup-python-worktree; do
-            echo "bash -n ${script}"
-            bash -n "${script}"
-          done
+      - name: Set up just
+        uses: codespider/.github/.github/actions/setup-just@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
 
-      - name: ShellCheck
-        run: shellcheck python/*.sh python/template/scripts/setup-python-worktree
+      # Syntax check (bash -n on each script) and ShellCheck; reproduce with `just lint`.
+      - name: Lint shell scripts (just lint)
+        run: just lint
 
   generate:
     name: Generate and check (${{ matrix.project }})
@@ -89,13 +85,16 @@ jobs:
           PYTHON_PATH: ${{ steps.py.outputs.python-path }}
         run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
 
+      - name: Set up just
+        uses: codespider/.github/.github/actions/setup-just@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
+
       # Generates into a temporary directory, verifies the expected files and
       # absence of junk, then runs sync, the entry point, Ruff, mypy, pytest
       # and the wheel/sdist build. Copier comes from `uv tool run`.
-      - name: Smoke test
+      - name: Smoke test (just test-smoke)
         env:
           PROJECT: ${{ matrix.project }}
-        run: bash python/smoke.sh "$PROJECT"
+        run: just test-smoke "$PROJECT"
 
   update:
     name: Copier update compatibility
@@ -128,8 +127,8 @@ jobs:
         run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
 
       # Uses a temporary Git repository and local tags only.
-      - name: Update test
-        run: bash python/update-test.sh
+      - name: Update test (just test-update)
+        run: just test-update
 
   description:
     name: TOML description rendering
@@ -162,8 +161,8 @@ jobs:
         run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
 
       # ASCII, quotes, backslashes, Tamil and emoji; parsed with tomllib and uv.
-      - name: Description test
-        run: bash python/description-test.sh
+      - name: Description test (just test-description)
+        run: just test-description
 
   secrets:
     name: Gitleaks regression (network)
@@ -195,53 +194,24 @@ jobs:
           PYTHON_PATH: ${{ steps.py.outputs.python-path }}
         run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
 
-      - name: Install just
-        run: uv tool install rust-just==1.59.0
+      - name: Set up just
+        uses: codespider/.github/.github/actions/setup-just@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
 
       # Downloads and checksum-verifies gitleaks, then scans synthetic fixtures.
-      - name: Secrets scan test
-        run: bash python/secrets-test.sh
+      - name: Secrets scan test (just test-secrets)
+        run: just test-secrets
 
   ci-result:
     name: CI result
     # always(): a skipped aggregate would count as passing in branch
     # protection, so it must run (and fail) even when its needs did not pass.
     if: ${{ always() }}
-    # Required jobs. Keep this list and REQUIRED_JOBS below identical.
     needs: [scripts, generate, update, description, secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      # Fails closed: an empty list, a mismatch between needs and
-      # REQUIRED_JOBS, or any result other than "success" (failure,
-      # cancelled, skipped, missing, empty, unknown) fails this check.
-      - name: Check required jobs
-        shell: bash
-        env:
-          REQUIRED_JOBS: scripts generate update description secrets
-          NEEDS_JSON: ${{ toJSON(needs) }}
-        run: |
-          set -euo pipefail
-          read -r -a required <<< "${REQUIRED_JOBS}"
-          if [ "${#required[@]}" -eq 0 ]; then
-            echo "::error title=CI result::No required jobs are configured."
-            exit 1
-          fi
-          declared="$(jq -r 'keys | join(" ")' <<< "${NEEDS_JSON}")"
-          expected="$(printf '%s\n' "${required[@]}" | LC_ALL=C sort | paste -sd ' ' -)"
-          if [ "${declared}" != "${expected}" ]; then
-            echo "::error title=CI result::needs (${declared}) does not match REQUIRED_JOBS (${expected})."
-            exit 1
-          fi
-          failed=0
-          for job in "${required[@]}"; do
-            result="$(jq -r --arg job "${job}" '.[$job].result // "missing"' <<< "${NEEDS_JSON}")"
-            if [ "${result}" = "success" ]; then
-              echo "${job}: success"
-            else
-              echo "::error title=CI result::Required job '${job}' finished with '${result:-empty}'."
-              failed=1
-            fi
-          done
-          exit "${failed}"
+      - uses: codespider/.github/.github/actions/ci-result@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
+        with:
+          required-jobs: scripts generate update description secrets
+          needs-json: ${{ toJSON(needs) }}

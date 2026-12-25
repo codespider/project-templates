@@ -35,6 +35,10 @@ tsrc="$tmp/template src"
 mkdir "$tsrc"
 (cd "$repo_root" && tar --exclude=.git --exclude=.DS_Store -cf - copier.yml python) | (cd "$tsrc" && tar -xf -)
 cd -- "$tsrc"
+# Stand-in for the local reusable workflow that earlier releases generated and
+# this release removes (replaced by pinned shared workflows).
+mkdir -p python/template/.github/workflows
+printf 'name: Python checks\non:\n  workflow_call:\n' > python/template/.github/workflows/python-checks.yml
 git init -q -b main
 git add -A
 tgit commit -q -m "template v0.1.0"
@@ -80,13 +84,16 @@ tgit commit -q -m "user customisation"
 # 8-9. Change the template and release v0.1.1 locally.
 cd -- "$tsrc"
 echo "Template update marker." >> python/template/docs/adr/README.md
+rm python/template/.github/workflows/python-checks.yml
 git add -A
 tgit commit -q -m "template v0.1.1"
 tgit tag v0.1.1
 
 # 10-13. Update and verify.
 cd -- "$tmp/proj"
+[[ -f .github/workflows/python-checks.yml ]] || die "old release did not generate python-checks.yml"
 copier update --defaults --quiet
+[[ ! -e .github/workflows/python-checks.yml ]] || die "removed python-checks.yml survived the update"
 grep -q 'Template update marker.' docs/adr/README.md || die "template change was not propagated"
 grep -q 'user content' custom.txt || die "user file was lost"
 grep -q 'User-added paragraph.' README.md || die "user edit was lost"

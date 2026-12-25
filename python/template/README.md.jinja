@@ -2,20 +2,18 @@
 
 {{ description }}
 
-Run these commands from the project root with uv installed.
+Needs [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/). `just` lists every command.
 
 ```sh
-uv sync
+uv sync            # first time only: creates uv.lock (commit it)
+just sync          # install locked dependencies
+just check         # lint, format check, type check, tests
+just build         # build the wheel and sdist
+just ci-checks     # all of the above plus lock check and the security scans
 uv run {{ project_slug }}
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests
-uv run pytest -q
-uv build
 ```
 
-Commit `uv.lock` before the first push. See [SECURITY.md](SECURITY.md) for private reporting.
-
-With [just](https://just.systems/) installed, `just` lists shortcuts: `just check` runs
-the checks above, `just security` runs the dependency audit, gitleaks, semgrep and zizmor,
-and `just hooks` installs a pre-push hook that runs the security scans.
+CI runs the same recipes (`lock-check`, `audit`, `sync`, `check`, `build`), so a failing
+job is reproduced by running the recipe named in its step. `just security` runs the dependency
+audit, gitleaks, semgrep and zizmor; `just hooks` installs a pre-push hook that runs the scans.
+See [SECURITY.md](SECURITY.md) for private reporting.

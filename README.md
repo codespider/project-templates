@@ -102,15 +102,18 @@ are offered, so projects generated from an untagged commit cannot update cleanly
 All scripts use an installed Copier 9.x, or fall back to `uv tool run`, and work
 from any directory. They only touch a temporary directory.
 
+With [just](https://just.systems/), `just` lists the same checks: `just check` (lint plus
+the smoke, update and description tests) and `just ci-checks` (also the network-dependent secrets test).
+
 ```sh
-bash python/smoke.sh                # generate from the working tree, then lint, type-check, test, build
+bash python/smoke.sh                # generate from the working tree, then run the standard just recipes
 bash python/smoke.sh my-lib         # same, with a hyphenated name
 bash python/update-test.sh          # v0.1.0 -> v0.1.1 `copier update`, and --vcs-ref=HEAD with an older tag present
 bash python/description-test.sh     # `description` renders as valid TOML (quotes, backslashes, Tamil, emoji)
 bash python/secrets-test.sh         # `just secrets` catches untracked, ignored and historical leaks (network, needs just)
 ```
 
-`secrets-test.sh` downloads gitleaks and needs [just](https://just.systems/); the other
+`smoke.sh` and `secrets-test.sh` need [just](https://just.systems/), and `secrets-test.sh` downloads gitleaks; the other
 scripts need network access only for uv, Copier and package downloads. All of
 them render the working tree (`--vcs-ref=HEAD`), so they test your uncommitted
 changes rather than the latest tag.
