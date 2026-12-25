@@ -1,0 +1,247 @@
+# Validates the templates in this repository; it is separate from the CI that
+# each generated project receives. Every command is one contributors run locally
+# (see "Testing the templates" in README.md). The jobs run concurrently; "CI
+# result" aggregates them into the single check intended for branch protection.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Newer commits cancel older runs of the same pull request only. Pushes to
+  # main and manual runs get a unique group and are never cancelled.
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # uv is pinned and its download is verified against this SHA-256 (the uv
+  # 0.14.0 Linux x86_64 release checksum, as used in dev-utils). Update the
+  # version and checksum together.
+  PINNED_UV_VERSION: "0.14.0"
+  PINNED_UV_SHA256_LINUX_X64: "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
+  # uv may only use the interpreter provided by actions/setup-python. Copier
+  # (via `uv tool run`) and the generated projects both run on it.
+  UV_PYTHON_DOWNLOADS: never
+  UV_PYTHON_PREFERENCE: only-system
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  scripts:
+    name: Shell scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # `bash -n` reads only its first operand as a script, so check each one.
+      - name: Syntax check
+        run: |
+          for script in python/*.sh python/template/scripts/setup-python-worktree; do
+            echo "bash -n ${script}"
+            bash -n "${script}"
+          done
+
+      - name: ShellCheck
+        run: shellcheck python/*.sh python/template/scripts/setup-python-worktree
+
+  generate:
+    name: Generate and check (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [demo, hyphenated-demo]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: py
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.PINNED_UV_VERSION }}
+          checksum: ${{ env.PINNED_UV_SHA256_LINUX_X64 }}
+          require-checksums: true
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: false
+
+      - name: Bind uv to the setup-python interpreter
+        env:
+          PYTHON_PATH: ${{ steps.py.outputs.python-path }}
+        run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
+
+      # Generates into a temporary directory, verifies the expected files and
+      # absence of junk, then runs sync, the entry point, Ruff, mypy, pytest
+      # and the wheel/sdist build. Copier comes from `uv tool run`.
+      - name: Smoke test
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: bash python/smoke.sh "$PROJECT"
+
+  update:
+    name: Copier update compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: py
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.PINNED_UV_VERSION }}
+          checksum: ${{ env.PINNED_UV_SHA256_LINUX_X64 }}
+          require-checksums: true
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: false
+
+      - name: Bind uv to the setup-python interpreter
+        env:
+          PYTHON_PATH: ${{ steps.py.outputs.python-path }}
+        run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
+
+      # Uses a temporary Git repository and local tags only.
+      - name: Update test
+        run: bash python/update-test.sh
+
+  description:
+    name: TOML description rendering
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: py
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.PINNED_UV_VERSION }}
+          checksum: ${{ env.PINNED_UV_SHA256_LINUX_X64 }}
+          require-checksums: true
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: false
+
+      - name: Bind uv to the setup-python interpreter
+        env:
+          PYTHON_PATH: ${{ steps.py.outputs.python-path }}
+        run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
+
+      # ASCII, quotes, backslashes, Tamil and emoji; parsed with tomllib and uv.
+      - name: Description test
+        run: bash python/description-test.sh
+
+  secrets:
+    name: Gitleaks regression (network)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: py
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.PINNED_UV_VERSION }}
+          checksum: ${{ env.PINNED_UV_SHA256_LINUX_X64 }}
+          require-checksums: true
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: false
+
+      - name: Bind uv to the setup-python interpreter
+        env:
+          PYTHON_PATH: ${{ steps.py.outputs.python-path }}
+        run: echo "UV_PYTHON=${PYTHON_PATH}" >> "$GITHUB_ENV"
+
+      - name: Install just
+        run: uv tool install rust-just==1.59.0
+
+      # Downloads and checksum-verifies gitleaks, then scans synthetic fixtures.
+      - name: Secrets scan test
+        run: bash python/secrets-test.sh
+
+  ci-result:
+    name: CI result
+    # always(): a skipped aggregate would count as passing in branch
+    # protection, so it must run (and fail) even when its needs did not pass.
+    if: ${{ always() }}
+    # Required jobs. Keep this list and REQUIRED_JOBS below identical.
+    needs: [scripts, generate, update, description, secrets]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      # Fails closed: an empty list, a mismatch between needs and
+      # REQUIRED_JOBS, or any result other than "success" (failure,
+      # cancelled, skipped, missing, empty, unknown) fails this check.
+      - name: Check required jobs
+        shell: bash
+        env:
+          REQUIRED_JOBS: scripts generate update description secrets
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          read -r -a required <<< "${REQUIRED_JOBS}"
+          if [ "${#required[@]}" -eq 0 ]; then
+            echo "::error title=CI result::No required jobs are configured."
+            exit 1
+          fi
+          declared="$(jq -r 'keys | join(" ")' <<< "${NEEDS_JSON}")"
+          expected="$(printf '%s\n' "${required[@]}" | LC_ALL=C sort | paste -sd ' ' -)"
+          if [ "${declared}" != "${expected}" ]; then
+            echo "::error title=CI result::needs (${declared}) does not match REQUIRED_JOBS (${expected})."
+            exit 1
+          fi
+          failed=0
+          for job in "${required[@]}"; do
+            result="$(jq -r --arg job "${job}" '.[$job].result // "missing"' <<< "${NEEDS_JSON}")"
+            if [ "${result}" = "success" ]; then
+              echo "${job}: success"
+            else
+              echo "::error title=CI result::Required job '${job}' finished with '${result:-empty}'."
+              failed=1
+            fi
+          done
+          exit "${failed}"

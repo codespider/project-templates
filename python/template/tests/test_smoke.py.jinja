@@ -1,0 +1,8 @@
+import pytest
+
+from {{ project_slug | replace("-", "_") }}_app import main
+
+
+def test_entry_point(capsys: pytest.CaptureFixture[str]) -> None:
+    main()
+    assert capsys.readouterr().out == "{{ project_slug }} is ready\n"

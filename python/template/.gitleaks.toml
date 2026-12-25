@@ -1,0 +1,20 @@
+# Used by `just secrets` and CI. Extends gitleaks' default rules.
+title = "project gitleaks config"
+
+[extend]
+useDefault = true
+
+# Only tool-managed directories at the repository root are skipped. They are
+# Git-ignored, hold third-party or generated content, and are large. Project
+# files, including ignored ones such as .env, are still scanned locally.
+[[allowlists]]
+description = "Virtualenv, downloaded tools, build output and tool caches"
+paths = [
+  '''^\.venv/''',
+  '''^\.tools/''',
+  '''^dist/''',
+  '''^build/''',
+  '''^\.mypy_cache/''',
+  '''^\.pytest_cache/''',
+  '''^\.ruff_cache/''',
+]

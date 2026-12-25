@@ -1,0 +1,6 @@
+# Canonical entry point: `copier copy gh:codespider/project-templates <dest>`.
+# Questions and validators live in python/copier.yml; only the template
+# subdirectory is overridden here. Revisit when a second template is added.
+!include python/copier.yml
+---
+_subdirectory: python/template

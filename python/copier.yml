@@ -1,0 +1,49 @@
+_subdirectory: template
+_min_copier_version: "9.0.0"
+# Setting _exclude replaces Copier's defaults, so they are repeated first.
+_exclude:
+  - copier.yaml
+  - copier.yml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  - .svn
+  # Local artefacts that must never reach a generated project.
+  - .venv
+  - .pytest_cache
+  - .mypy_cache
+  - .ruff_cache
+  - .idea
+  - "*.egg-info"
+  - build
+  - dist
+project_slug:
+  type: str
+  help: "Repository name, e.g. radar-worker"
+  validator: >-
+    {% if not project_slug or not project_slug.isascii() or
+          not project_slug[0].isalpha() or project_slug != project_slug.lower() or
+          not project_slug.replace('-', '').isalnum() or '--' in project_slug or
+          project_slug.endswith('-') or project_slug|length > 80 %}
+    Use lowercase ASCII words with single hyphens. Start with a letter and use at most 80 characters.
+    {% endif %}
+description:
+  type: str
+  help: "One-line project description"
+  default: "A Python command-line application."
+  validator: >-
+    {% if not description.strip() or not description.isprintable() or description|length > 200 %}
+    Use one line of printable text, at most 200 characters.
+    {% endif %}
+security_email:
+  type: str
+  help: "Public security contact email (will appear in SECURITY.md)"
+  validator: >-
+    {% if security_email.count('@') != 1 or not security_email.isascii()
+          or security_email.split() != [security_email] or '<' in security_email
+          or '>' in security_email or not security_email.split('@')[0]
+          or '.' not in security_email.split('@')[-1] %}
+    Enter a public contact email.
+    {% endif %}

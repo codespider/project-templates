@@ -1,0 +1,13 @@
+#!/bin/bash
+# Prepare a new worktree: `scripts/setup-python-worktree <worktree-path>`.
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+cd "$1"
+
+# A virtualenv inherited from the parent shell must not leak into the worktree.
+unset VIRTUAL_ENV
+unset UV_PROJECT_ENVIRONMENT
+
+uv sync --locked
