@@ -121,6 +121,9 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: false
 
+      - name: Set up just
+        uses: codespider/.github/.github/actions/setup-just@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
+
       - name: Bind uv to the setup-python interpreter
         env:
           PYTHON_PATH: ${{ steps.py.outputs.python-path }}
@@ -154,6 +157,9 @@ jobs:
           require-checksums: true
           python-version: ${{ env.PYTHON_VERSION }}
           enable-cache: false
+
+      - name: Set up just
+        uses: codespider/.github/.github/actions/setup-just@da0a35cc1ec561117477b1a9f42c96869c4a75b1 # v0.1.0
 
       - name: Bind uv to the setup-python interpreter
         env:
