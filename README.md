@@ -118,6 +118,12 @@ changes rather than the latest tag.
 
 The same scripts run in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
+[just](https://just.systems/) is optional. `just --list` shows shortcuts that call the
+same scripts for one template directory (default `python`; pick another with
+`just --set template <dir> <recipe>`): `just lint` (`bash -n` and ShellCheck),
+`just run <script>` (for example `just run smoke` or `just run secrets-test`) and
+`just check` (lint, `smoke.sh` and every `*-test.sh` except `secrets-test`).
+
 ## Contributing
 
 Open an issue before large changes. Keep a template self-contained: generated
