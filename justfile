@@ -2,6 +2,8 @@
 # Needs: bash, ShellCheck, git, uv (or Copier 9.x), just. Tests that download
 # tools (secrets) also need network access.
 
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
 # Recipes act on one template directory (default: python). Pick another with
 # `just --set template <dir> <recipe>`; it must have the same script layout.
 template := "python"
