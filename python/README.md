@@ -41,6 +41,7 @@ my-new-project/
 ├── .envrc.example             optional direnv setup (copy to .envrc)
 ├── .gitleaks.toml             gitleaks rules and root-level exclusions
 ├── .gitignore                 ignores .env, .envrc and .tools/, not uv.lock
+├── .jbcontextignore           keeps sensitive files out of JetBrains Air Context indexes
 ├── .pre-commit-config.yaml    pre-push hooks: gitleaks, semgrep, zizmor
 ├── .python-version            3.14
 ├── .worktreeinclude           ignored files for Claude Code worktrees (opt-in)
@@ -97,6 +98,35 @@ package name a separate question, in a later minor version.
 
 Run `uv run <project-name>` to try the entry point.
 
+## JetBrains Air Context
+
+`.jbcontextignore` is generated in every project. It lists patterns (env files,
+credentials, private keys, cloud and Terraform state, local databases, logs, local
+virtualenvs) that [Air Context](https://www.jetbrains.com/help/air/context-indexing.html#exclude-files-from-indexing)
+(`jbcontext`) should not index, so secrets do not end up in a search index or in
+prompts built from it. `.env.*` also covers `.env.example` and `.env.sample`, which stay tracked in Git
+but are intentionally not indexed. Broad patterns such as `secrets` and `credentials`
+are also deliberate. Edit the file if you want something indexed.
+
+- Air Context also respects committed `.gitignore` rules. This file is intentional
+  defense in depth, not a replacement.
+- Commit the file. Pattern-based exclusions apply to indexed Git revisions only
+  when it is committed.
+- If an index was built before the file was committed and may contain sensitive
+  files, remove and rebuild it:
+
+  ```sh
+  jbcontext remove-index
+  jbcontext index
+  ```
+
+- Ignore rules are not access control. They do not stop coding agents from reading
+  files directly.
+- For sensitive repositories, prefer local inference and storage, subject to your
+  organisation's policy.
+
+The template does not need `jbcontext`; the file is inert without it.
+
 ## GitHub Actions and Dependabot
 
 - `ci.yml` runs on pushes to `main` and on pull requests with read-only
@@ -152,8 +182,10 @@ CI run and require **CI result**. Repository creation and settings stay manual.
   Copier's default exclusions, so editor, cache and build artefacts never reach
   a generated project, even from a dirty local checkout. The repository-root
   `copier.yml` includes it and points Copier at `template/`.
-- `bootstrap.sh`, `smoke.sh`, `update-test.sh`, `description-test.sh` and
-  `secrets-test.sh` are described in the root README. All render the working tree.
+- `bootstrap.sh`, `smoke.sh`, `update-test.sh`, `description-test.sh`,
+  `jbcontextignore-test.sh` and `secrets-test.sh` are described in the root README. All render the working tree.
+  `jbcontextignore-test.sh` checks the patterns with Git's ignore matching, which is an
+  approximation: it does not validate Air Context's actual matcher.
 - `community/` contains sample `CONTRIBUTING.md` and pull request template
   files. They are not copied into generated projects and may move to an
   organisation-level `.github` repository.

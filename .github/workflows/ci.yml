@@ -165,6 +165,10 @@ jobs:
       - name: Description test
         run: bash python/description-test.sh
 
+      # .jbcontextignore is generated, non-empty and excludes sensitive paths only.
+      - name: Jbcontextignore test
+        run: bash python/jbcontextignore-test.sh
+
   secrets:
     name: Gitleaks regression (network)
     runs-on: ubuntu-24.04

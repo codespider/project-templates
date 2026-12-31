@@ -107,6 +107,7 @@ bash python/smoke.sh                # generate from the working tree, then lint,
 bash python/smoke.sh my-lib         # same, with a hyphenated name
 bash python/update-test.sh          # v0.1.0 -> v0.1.1 `copier update`, and --vcs-ref=HEAD with an older tag present
 bash python/description-test.sh     # `description` renders as valid TOML (quotes, backslashes, Tamil, emoji)
+bash python/jbcontextignore-test.sh # generated `.jbcontextignore` exists and excludes sensitive paths only
 bash python/secrets-test.sh         # `just secrets` catches untracked, ignored and historical leaks (network, needs just)
 ```
 
