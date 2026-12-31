@@ -102,7 +102,8 @@ are offered, so projects generated from an untagged commit cannot update cleanly
 All scripts use an installed Copier 9.x, or fall back to `uv tool run`, and work
 from any directory. They only touch a temporary directory.
 
-With [just](https://just.systems/), `just` lists the same checks: `just check` (lint plus
+With [just](https://just.systems/), `just` lists the same checks for one template directory
+(default `python`; use `just --set template <dir> <recipe>` for another): `just check` (lint plus
 the smoke, update and description tests) and `just ci-checks` (also the network-dependent secrets test).
 
 ```sh
