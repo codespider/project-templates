@@ -22,12 +22,16 @@ test-update:
 test-description:
     bash python/description-test.sh
 
+# Generated .jbcontextignore exists and excludes sensitive paths only
+test-jbcontextignore:
+    bash python/jbcontextignore-test.sh
+
 # Synthetic secret detection in a generated project (downloads gitleaks)
 test-secrets:
     bash python/secrets-test.sh
 
 # Lint, both smoke projects, the update test and the description test (needs PyPI, no tool downloads)
-check: lint (test-smoke 'demo') (test-smoke 'hyphenated-demo') test-update test-description
+check: lint (test-smoke 'demo') (test-smoke 'hyphenated-demo') test-update test-description test-jbcontextignore
 
 # Everything CI runs (needs network)
 ci-checks: check test-secrets

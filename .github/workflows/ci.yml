@@ -170,6 +170,10 @@ jobs:
       - name: Description test (just test-description)
         run: just test-description
 
+      # .jbcontextignore is generated, non-empty and excludes sensitive paths only.
+      - name: Jbcontextignore test (just test-jbcontextignore)
+        run: just test-jbcontextignore
+
   secrets:
     name: Gitleaks regression (network)
     runs-on: ubuntu-24.04

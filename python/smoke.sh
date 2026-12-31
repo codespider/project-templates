@@ -47,7 +47,7 @@ cd -- "$name"
 git init -q -b main
 
 for f in .github/workflows/ci.yml .github/dependabot.yml \
-  .gitignore .gitleaks.toml justfile .pre-commit-config.yaml .worktreeinclude scripts/setup-python-worktree .env.example .envrc.example .editorconfig .python-version .copier-answers.yml pyproject.toml README.md \
+  .gitignore .gitleaks.toml .jbcontextignore justfile .pre-commit-config.yaml .worktreeinclude scripts/setup-python-worktree .env.example .envrc.example .editorconfig .python-version .copier-answers.yml pyproject.toml README.md \
   SECURITY.md AGENTS.md CLAUDE.md docs/adr/README.md "src/$module/__init__.py" tests/test_smoke.py; do
   [[ -s "$f" ]] || die "expected generated file is missing or empty: $f"
 done
