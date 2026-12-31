@@ -1,4 +1,5 @@
-# Common tasks. Run `just` to list them.
+# Standard developer interface; the same recipe names exist in every project.
+# Run `just` to list them. CI runs these recipes (see .github/workflows/ci.yml).
 
 # Ignore personal uv config. A global `exclude-newer` would otherwise be written
 # into uv.lock under [options], and CI (which has none) then fails `uv lock --check`.
@@ -7,25 +8,48 @@ export UV_CONFIG_FILE := "/dev/null"
 default:
     @just --list
 
-# Install or refresh the virtualenv from uv.lock
+# Install locked dependencies (never updates uv.lock; run `just lock` first on a new project)
 sync:
-    uv sync
+    uv sync --locked
 
 # Re-resolve dependencies and update uv.lock
 lock:
     uv lock
 
-# Lint, format check, type check and test
-check:
+# Verify uv.lock is consistent with pyproject.toml
+lock-check:
+    uv lock --check
+
+# Audit locked dependencies for known vulnerabilities (needs network)
+audit:
+    uv audit --frozen --preview-features audit-command
+
+# Ruff lint (does not modify files)
+lint:
     uv run --locked ruff check .
+
+# Verify formatting (does not modify files)
+format-check:
     uv run --locked ruff format --check .
+
+# Apply formatting
+format:
+    uv run --locked ruff format .
+
+# Static type checks
+typecheck:
     uv run --locked mypy src tests
+
+# Run the tests
+test:
     uv run --locked pytest -q
 
-# Check lock consistency and audit all locked dependencies
-audit:
-    uv lock --check
-    uv audit --frozen --preview-features audit-command
+# Lint, formatting, type checks and tests (what CI runs; security scans run separately)
+check: lint format-check typecheck test
+
+# Build the wheel and sdist
+build:
+    uv build
 
 # Scan git history (`gitleaks git`) and the working tree (`gitleaks dir`) with the pinned gitleaks
 secrets:
@@ -114,12 +138,11 @@ sast:
 zizmor:
     uvx zizmor@1.33.1 --offline .
 
-# Run every security scan locally
+# Run every security scan locally (hosted CI runs them as separate jobs)
 security: audit secrets sast zizmor
 
-# Build the wheel and sdist
-build:
-    uv build
+# Reproduce the applicable CI checks locally: locked setup, checks, build and security scans (not hosted infrastructure)
+ci-checks: lock-check sync check build security
 
 # Remove build artefacts and the virtualenv
 clean:

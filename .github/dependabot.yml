@@ -1,0 +1,28 @@
+version: 2
+
+updates:
+  # Root workflows and the workflow source embedded in the Copier template.
+  # Dependabot reads a non-root directory non-recursively and only plain .yml
+  # files, so every template workflow directory is listed explicitly. Config is
+  # read from the default branch only.
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+      - "/python/template/.github/workflows"
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      # Reusable workflows and actions are named by their full path
+      # (codespider/.github/.github/workflows/x.yml), hence the glob.
+      shared-ci:
+        applies-to: version-updates
+        patterns: ["codespider/.github*"]
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+    commit-message:
+      prefix: ci

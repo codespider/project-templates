@@ -1,34 +1,47 @@
-# Optional shortcuts for working on this repository. Each recipe only calls the
-# scripts that CI runs, so `just` is not required: see "Testing the templates"
-# in README.md for the plain commands.
-#
-# Recipes act on one template directory (default: python). Choose another with
-# `just --set template <dir> <recipe>`; the directory must have its own test scripts.
-set shell := ["bash", "-euo", "pipefail", "-c"]
+# Maintenance commands for these templates. Run `just` to list them.
+# Needs: bash, ShellCheck, git, uv (or Copier 9.x), just. Tests that download
+# tools (secrets) also need network access.
 
+# Recipes act on one template directory (default: python). Pick another with
+# `just --set template <dir> <recipe>`; it must have the same script layout.
 template := "python"
 
 default:
     @just --list
 
-# Template directories (those with a copier.yml).
+# Template directories (those with a copier.yml)
 templates:
     @for f in */copier.yml; do dirname "$f"; done
 
-# Syntax check and ShellCheck of the template's scripts, as in the CI "Shell scripts" job.
+# Syntax-check and ShellCheck the maintenance and generated scripts
 lint:
     scripts=({{ template }}/*.sh); \
     [[ -d {{ template }}/template/scripts ]] && scripts+=({{ template }}/template/scripts/*); \
     for s in "${scripts[@]}"; do bash -n "$s"; done; \
     shellcheck "${scripts[@]}"
 
-# Run one script of the template, by name without ".sh": `just run smoke`, `just run secrets-test`.
-run name *args:
-    bash "{{ template }}/{{ name }}.sh" {{ args }}
+# Generate a project and run its standard recipes: just test-smoke [demo|hyphenated-demo]
+test-smoke project='demo':
+    bash {{ template }}/smoke.sh {{ project }}
 
-# Run smoke.sh and every *-test.sh of the template except secrets-test (needs network).
-check: lint
-    for s in {{ template }}/smoke.sh {{ template }}/*-test.sh; do \
-      [[ "$s" == *secrets-test.sh ]] && continue; \
-      echo "== $s"; bash "$s"; \
-    done
+# Copier update compatibility, including the older-tag regression
+test-update:
+    bash {{ template }}/update-test.sh
+
+# Description escaping (TOML, Unicode, quotes)
+test-description:
+    bash {{ template }}/description-test.sh
+
+# Generated .jbcontextignore exists and excludes sensitive paths only
+test-jbcontextignore:
+    bash {{ template }}/jbcontextignore-test.sh
+
+# Synthetic secret detection in a generated project (downloads gitleaks)
+test-secrets:
+    bash {{ template }}/secrets-test.sh
+
+# Lint, both smoke projects, the update test and the description test (needs PyPI, no tool downloads)
+check: lint (test-smoke 'demo') (test-smoke 'hyphenated-demo') test-update test-description test-jbcontextignore
+
+# Everything CI runs (needs network)
+ci-checks: check test-secrets
